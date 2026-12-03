@@ -1,4 +1,4 @@
-/* سهرة - لعبة افيهات الأفلام (نسخة 2) */
+/* سهرة - لعبة افيهات الأفلام (نسخة 4: تلميع بصري + صوت أقوى) */
 (function(){
 "use strict";
 var ALL=QUOTES1.concat(QUOTES2,QUOTES3);
@@ -8,7 +8,6 @@ function $(id){return document.getElementById(id);}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function vibrate(p){if(navigator.vibrate){try{navigator.vibrate(p);}catch(e){}}}
 
-// أسماء الأعمال المتاحة كاختيارات
 var MOVIES=[];(function(){var seen={};ALL.forEach(function(q){if(!seen[q.m]){seen[q.m]=1;MOVIES.push(q.m);}});})();
 
 // ---------- الصوتيات (WebAudio) ----------
@@ -25,11 +24,10 @@ function tone(freq,dur,type,vol,when){
   o.connect(g);g.connect(c.destination);
   o.start(t);o.stop(t+dur+0.05);
 }
-// iOS: فتح الصوت أول ما المستخدم يلمس الشاشة (AudioContext لازم يتعمل جوه لمسة)
+// iOS: فتح الصوت أول ما المستخدم يلمس الشاشة
 var unlocked=false;
 function unlockAudio(){
-  var c=ac();if(!c)return;
-  if(c.state==='suspended'){c.resume();}
+  var c=ac();if(c&&c.state==='suspended'){c.resume();}
   if(!unlocked){unlocked=true;
     try{var b=c.createBuffer(1,1,22050);var s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0);}catch(e){}
   }
@@ -45,38 +43,66 @@ function sndBell(){tone(1568,.9,'sine',.25,0);tone(1568,.9,'sine',.15,.18);tone(
 function sndWin(){[523,659,784,1047,1319].forEach(function(f,i){tone(f,.35,'sine',.18,i*.14);});}
 
 // ---------- قراءة الإفيه صوتيًا (hint) ----------
-// نقطة التبديل مستقبلًا: لو توفرت مقاطع صوتية حقيقية للأفيهات،
-// تتحط روابطها هنا وتتشغل بدل القراءة الآلية بدون تغيير منطق اللعبة.
+// نقطة التبديل: AUDIO_CLIPS[رقم السؤال في البنك] = مسار مقطع صوتي حقيقي.
+// لو المقطع موجود يتشغل مباشرة، غير كده بنقرأ النص آليًا.
+var AUDIO_CLIPS={};
+var clipEl=null;
+function sanitizeForSpeech(t){
+  return String(t)
+    .replace(/[«»"']/g,'')
+    .replace(/\.\s*\.\s*\.?/g,'، ')   // النقطتين تصبح وقفة طبيعية
+    .replace(/\s*-\s*/g,'، ')
+    .replace(/\s{2,}/g,' ')
+    .trim();
+}
 function pickArVoice(){
   var vs=[];try{vs=speechSynthesis.getVoices()||[];}catch(e){}
   for(var i=0;i<vs.length;i++){if(/^ar[-_]EG/i.test(vs[i].lang))return vs[i];}
   for(var j=0;j<vs.length;j++){if(/^ar/i.test(vs[j].lang))return vs[j];}
   return null;
 }
-function speakQuote(text,sb){
+function setSoundLabel(t){$('soundlabel').textContent=t;}
+function setSpeaking(on){$('btn-sound').classList.toggle('speaking',!!on);}
+function playQuoteAudio(idx){
+  var sb=$('btn-sound');
+  var url=AUDIO_CLIPS[idx];
+  if(url){ // مقطع حقيقي مسجل
+    try{
+      if(!clipEl){clipEl=new Audio();}
+      clipEl.src=url;
+      setSpeaking(true);
+      clipEl.onended=function(){setSpeaking(false);setSoundLabel('اسمعه تاني');};
+      clipEl.onerror=function(){setSpeaking(false);speakTTS(ALL[idx].q,sb);};
+      var p=clipEl.play();
+      if(p&&p.catch){p.catch(function(){setSpeaking(false);speakTTS(ALL[idx].q,sb);});}
+      return;
+    }catch(e){/* نكمل بالقراءة الآلية */}
+  }
+  speakTTS(ALL[idx].q,sb);
+}
+function speakTTS(raw,sb){
   if(!('speechSynthesis' in window)){hintFail(sb);return;}
   try{
     speechSynthesis.cancel();
-    var u=new SpeechSynthesisUtterance(text);
-    u.lang='ar-EG';u.rate=0.95;u.pitch=1;
+    var u=new SpeechSynthesisUtterance(sanitizeForSpeech(raw));
+    u.lang='ar-EG';u.rate=0.92;u.pitch=1;
     var v=pickArVoice();if(v)u.voice=v;
     var started=false;
-    u.onstart=function(){started=true;};
-    u.onend=function(){sb.textContent='🔊 اسمعه تاني';};
-    u.onerror=function(){sb.textContent='🔊 اسمعه تاني';};
+    u.onstart=function(){started=true;setSpeaking(true);};
+    u.onend=function(){setSpeaking(false);setSoundLabel('اسمعه تاني');};
+    u.onerror=function(){setSpeaking(false);setSoundLabel('اسمعه تاني');};
     speechSynthesis.speak(u);
-    // iOS أحيانًا speak مش بيبدأ خالص: resume + محاولة تانية، وبعدين رسالة واضحة
     setTimeout(function(){
       if(started)return;
       try{speechSynthesis.resume();speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
-      setTimeout(function(){if(!started){hintFail(sb);}},1800);
+      setTimeout(function(){if(!started){setSpeaking(false);hintFail(sb);}},1800);
     },1200);
-  }catch(e){hintFail(sb);}
+  }catch(e){setSpeaking(false);hintFail(sb);}
 }
 function hintFail(sb){
-  sb.textContent='🔇 الصوت مش راضي يشتغل';
+  setSoundLabel('الصوت مش راضي يشتغل');
   var h=$('soundhint');
-  h.textContent='اتأكد إن زرار الصامت (الجنبي) مفتوح والصوت عالي وجرب تاني. لو مش شغال: حد يقرا الإفيه بصوت عالي وكملوا عادي 😄';
+  h.textContent='اتأكد إن زرار الصامت (الجنبي) مفتوح والصوت عالي وجرب تاني. لو مش شغال: حد يقرا الإفيه بصوت عالي وكملوا عادي';
   h.style.visibility='visible';
 }
 if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=function(){speechSynthesis.getVoices();};}
@@ -85,7 +111,7 @@ if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvo
 var cv=$('confetti'),cx=cv.getContext('2d'),parts=[],confOn=false;
 function rs(){cv.width=innerWidth;cv.height=innerHeight;}addEventListener('resize',rs);rs();
 function confetti(n){
-  var cols=['#ff4d6d','#ffb02e','#33d6ff','#8a4dff','#1db954','#ffd76e'];
+  var cols=['#f43f5e','#fbbf24','#22d3ee','#a78bfa','#34d399','#fde68a'];
   for(var i=0;i<n;i++){parts.push({x:Math.random()*cv.width,y:-20-Math.random()*80,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,s:6+Math.random()*8,c:cols[i%cols.length],r:Math.random()*Math.PI,vr:(Math.random()-.5)*.3});}
   if(!confOn){confOn=true;requestAnimationFrame(step);}
 }
@@ -129,11 +155,11 @@ $('rounds').addEventListener('click',function(e){
 });
 renderNames();
 
+function freshStats(){return {ns:0,ws:0,wr:0};}
 $('btn-start').addEventListener('click',function(){
   unlockAudio();
   var names=[];document.querySelectorAll('.pname').forEach(function(inp){names.push(inp.value.trim()||inp.placeholder);});
-  S.players=names.map(function(n){return {name:n,score:0};});
-  // ترتيب الأسئلة: خلط عشوائي بدون تكرار
+  S.players=names.map(function(n){return {name:n,score:0,stats:freshStats()};});
   S.qIdx=shuffle(ALL.map(function(_,i){return i;}));
   S.qi=0;S.turn=0;
   startTurn();
@@ -141,32 +167,44 @@ $('btn-start').addEventListener('click',function(){
 
 // ---------- جولة لاعب ----------
 function curPlayer(){return S.players[S.turn%S.players.length];}
-function turnNum(){return S.turn;} // كل لاعب له دور بالتبادل
 
-function startTurn(){
-  // انتهت اللعبة؟
-  if(S.turn>=S.players.length*S.perPlayer||S.qi>=S.qIdx.length){endGame();return;}
-  S.hintUsed=false;S.answered=false;
-  if('speechSynthesis' in window){speechSynthesis.cancel();}
-  var q=ALL[S.qIdx[S.qi]];S.qi++;
-  // لو الأسئلة خلصت قبل الأدوار، نعيد الخلط
-  if(!q){endGame();return;}
-  // بناء الاختيارات: الإجابة الصح + 3 أعمال مختلفة
-  var others=shuffle(MOVIES.filter(function(m){return m!==q.m;})).slice(0,3);
-  var opts=shuffle([q.m].concat(others));
-  // HUD النقاط
+function renderHud(deltaIdx,delta){
   var hud=$('scorehud');hud.innerHTML='';
   S.players.forEach(function(p,i){
     var d=document.createElement('span');
     d.className='ptag'+((i===S.turn%S.players.length)?' me':'');
-    d.textContent=p.name+': '+p.score;
+    var nm=document.createElement('span');nm.textContent=p.name;
+    var pts=document.createElement('span');pts.className='ppts';pts.textContent=p.score;
+    d.appendChild(nm);d.appendChild(pts);
+    if(i===deltaIdx&&delta){
+      d.classList.add('bump');
+      var f=document.createElement('span');
+      f.className='delta '+(delta>0?'plus':'minus');
+      f.textContent=(delta>0?'+':'−')+Math.abs(delta);
+      d.appendChild(f);
+    }
     hud.appendChild(d);
   });
+}
+
+function startTurn(){
+  show('scr-game');
+  if(S.turn>=S.players.length*S.perPlayer||S.qi>=S.qIdx.length){endGame();return;}
+  S.hintUsed=false;S.answered=false;
+  if('speechSynthesis' in window){speechSynthesis.cancel();}
+  if(clipEl){try{clipEl.pause();}catch(e){}}
+  var q=ALL[S.qIdx[S.qi]];S.qi++;
+  if(!q){endGame();return;}
+  var others=shuffle(MOVIES.filter(function(m){return m!==q.m;})).slice(0,3);
+  var opts=shuffle([q.m].concat(others));
+  renderHud(-1,0);
   $('turnbadge').textContent='دور '+curPlayer().name;
   $('qtext').textContent='«'+q.q+'»';
-  var sb=$('btn-sound');sb.classList.remove('used');sb.disabled=false;sb.textContent='🔊 اسمع الإفيه';
+  var sb=$('btn-sound');sb.classList.remove('used');sb.disabled=false;setSpeaking(false);setSoundLabel('اسمع الإفيه');
+  $('soundhint').textContent='لو سمعت الصوت، الإجابة الصح بنقطة واحدة بس';
   $('soundhint').style.visibility='visible';
   $('feedback').textContent='';$('feedback').className='feedback';
+  var card=$('qcard');card.classList.remove('enter');void card.offsetWidth;card.classList.add('enter');
   var ow=$('opts');ow.innerHTML='';
   opts.forEach(function(m){
     var b=document.createElement('button');b.className='opt';b.textContent=m;
@@ -180,10 +218,9 @@ $('btn-sound').addEventListener('click',function(){
   if(S.answered)return;
   S.hintUsed=true;
   var sb=this;sb.classList.add('used');
-  var q=ALL[S.qIdx[S.qi-1]];
-  sb.textContent='🔊 بيشتغل...';
+  setSoundLabel('بيشتغل...');
   unlockAudio();
-  speakQuote(q.q,sb);
+  playQuoteAudio(S.qIdx[S.qi-1]);
 });
 
 // ---------- المؤقت ----------
@@ -215,62 +252,82 @@ function lockOpts(q,el,ok){
 }
 function answer(el,choice,q){
   if(S.answered)return;S.answered=true;stopTimer();
-  var p=curPlayer();
+  setSpeaking(false);
+  if('speechSynthesis' in window){speechSynthesis.cancel();}
+  if(clipEl){try{clipEl.pause();}catch(e){}}
+  var p=curPlayer();var idx=S.turn%S.players.length;var delta;
   if(choice===q.m){
     var pts=S.hintUsed?1:2;
-    p.score+=pts;
-    $('feedback').textContent='صح! +'+(pts===2?'نقطتين':'نقطة')+' ✅';
+    p.score+=pts;delta=pts;
+    if(S.hintUsed)p.stats.ws++;else p.stats.ns++;
+    $('feedback').textContent='صح! +'+(pts===2?'نقطتين':'نقطة');
     $('feedback').classList.add('good');
     sndCorrect();vibrate(60);confetti(70);
   }else{
-    p.score-=1;
-    $('feedback').textContent='غلط! الإجابة: '+q.m+' (−1) ❌';
+    p.score-=1;delta=-1;p.stats.wr++;
+    $('feedback').textContent='غلط! الإجابة: '+q.m+' (−1)';
     $('feedback').classList.add('bad');
     sndWrong();vibrate([80,60,120]);
   }
+  renderHud(idx,delta);
   lockOpts(q,el,choice===q.m);
   S.turn++;
-  setTimeout(startTurn,1700);
+  setTimeout(startTurn,1900);
 }
 function timeoutQ(){
   if(S.answered)return;S.answered=true;
+  setSpeaking(false);
+  if('speechSynthesis' in window){speechSynthesis.cancel();}
   var q=ALL[S.qIdx[S.qi-1]];
-  var p=curPlayer();p.score-=1;
+  var p=curPlayer();p.score-=1;p.stats.wr++;
   sndBell();vibrate([150,80,150]);
-  $('feedback').textContent='الوقت خلص! ⏰ الإجابة: '+q.m+' (−1)';
+  $('feedback').textContent='الوقت خلص! الإجابة: '+q.m+' (−1)';
   $('feedback').classList.add('bad');
+  renderHud(S.turn%S.players.length,-1);
   lockOpts(q,null,false);
   S.turn++;
-  setTimeout(startTurn,2000);
+  setTimeout(startTurn,2100);
 }
 
 // ---------- النهاية ----------
+function statLine(p){
+  var parts=[];
+  if(p.stats.ns)parts.push(p.stats.ns+' من غير صوت');
+  if(p.stats.ws)parts.push(p.stats.ws+' بالصوت');
+  if(p.stats.wr)parts.push(p.stats.wr+' غلط');
+  return parts.length?parts.join(' · '):'مجاوبش ولا سؤال صح';
+}
 function endGame(){
   stopTimer();
+  setSpeaking(false);
   if('speechSynthesis' in window){speechSynthesis.cancel();}
+  if(clipEl){try{clipEl.pause();}catch(e){}}
   var rank=S.players.slice().sort(function(a,b){return b.score-a.score;});
   var top=rank[0];
   var tie=rank.filter(function(p){return p.score===top.score;});
-  $('winner').textContent=tie.length>1?'تعادل! 🤝':(top.name+' كسب! 🏆');
+  $('winner').textContent=tie.length>1?'تعادل!':(top.name+' كسب!');
   var t=$('scoretable');t.innerHTML='';
   rank.forEach(function(p,i){
-    var r=document.createElement('div');r.className='srow'+(i===0&&tie.length===1?' first':'');
-    r.innerHTML='<span>'+(i===0&&tie.length===1?'👑 ':'')+p.name+'</span><span class="pts">'+p.score+' نقطة</span>';
+    var r=document.createElement('div');
+    r.className='srow'+(i===0&&tie.length===1?' first':'')+(i===1?' r2':'')+(i===2?' r3':'');
+    var rk=document.createElement('div');rk.className='rank';rk.textContent=i+1;
+    var info=document.createElement('div');info.className='sinfo';
+    var nm=document.createElement('div');nm.className='sname';nm.textContent=p.name;
+    var st=document.createElement('div');st.className='sstats';st.textContent=statLine(p);
+    info.appendChild(nm);info.appendChild(st);
+    var pts=document.createElement('div');pts.className='spts';
+    pts.innerHTML=p.score+' <small>نقطة</small>';
+    r.appendChild(rk);r.appendChild(info);r.appendChild(pts);
     t.appendChild(r);
   });
   sndWin();confetti(160);
   show('scr-end');
 }
 $('btn-again').addEventListener('click',function(){
-  S.players.forEach(function(p){p.score=0;});
+  S.players.forEach(function(p){p.score=0;p.stats=freshStats();});
   S.qIdx=shuffle(ALL.map(function(_,i){return i;}));
   S.qi=0;S.turn=0;
-  show('scr-game');
   startTurn();
 });
 $('btn-home').addEventListener('click',function(){show('scr-home');});
-
-// بدء شاشة اللعبة عند أول سؤال
-var _startTurn=startTurn;
-startTurn=function(){show('scr-game');_startTurn();};
 })();

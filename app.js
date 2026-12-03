@@ -25,6 +25,19 @@ function tone(freq,dur,type,vol,when){
   o.connect(g);g.connect(c.destination);
   o.start(t);o.stop(t+dur+0.05);
 }
+// iOS: فتح الصوت أول ما المستخدم يلمس الشاشة (AudioContext لازم يتعمل جوه لمسة)
+var unlocked=false;
+function unlockAudio(){
+  var c=ac();if(!c)return;
+  if(c.state==='suspended'){c.resume();}
+  if(!unlocked){unlocked=true;
+    try{var b=c.createBuffer(1,1,22050);var s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0);}catch(e){}
+  }
+  if('speechSynthesis' in window){speechSynthesis.getVoices();}
+}
+document.addEventListener('pointerdown',unlockAudio);
+document.addEventListener('touchstart',unlockAudio);
+
 function sndCorrect(){tone(660,.14,'sine',.2,0);tone(880,.2,'sine',.2,.12);tone(1320,.28,'sine',.16,.26);}
 function sndWrong(){tone(180,.3,'sawtooth',.15,0);tone(140,.4,'sawtooth',.12,.1);}
 function sndTick(){tone(1200,.05,'square',.06,0);}
@@ -34,21 +47,37 @@ function sndWin(){[523,659,784,1047,1319].forEach(function(f,i){tone(f,.35,'sine
 // ---------- قراءة الإفيه صوتيًا (hint) ----------
 // نقطة التبديل مستقبلًا: لو توفرت مقاطع صوتية حقيقية للأفيهات،
 // تتحط روابطها هنا وتتشغل بدل القراءة الآلية بدون تغيير منطق اللعبة.
-function playQuoteAudio(text,onend){
+function pickArVoice(){
+  var vs=[];try{vs=speechSynthesis.getVoices()||[];}catch(e){}
+  for(var i=0;i<vs.length;i++){if(/^ar[-_]EG/i.test(vs[i].lang))return vs[i];}
+  for(var j=0;j<vs.length;j++){if(/^ar/i.test(vs[j].lang))return vs[j];}
+  return null;
+}
+function speakQuote(text,sb){
+  if(!('speechSynthesis' in window)){hintFail(sb);return;}
   try{
-    if(!('speechSynthesis' in window)){if(onend)onend(false);return;}
     speechSynthesis.cancel();
     var u=new SpeechSynthesisUtterance(text);
-    u.lang='ar-EG';
-    var vs=speechSynthesis.getVoices();
-    var v=null;
-    for(var i=0;i<vs.length;i++){if(/^ar[-_]EG/i.test(vs[i].lang)){v=vs[i];break;}}
-    if(!v){for(var j=0;j<vs.length;j++){if(/^ar/i.test(vs[j].lang)){v=vs[j];break;}}}
-    if(v)u.voice=v;
-    u.rate=0.95;u.pitch=1;
-    if(onend){u.onend=function(){onend(true);};u.onerror=function(){onend(false);};}
+    u.lang='ar-EG';u.rate=0.95;u.pitch=1;
+    var v=pickArVoice();if(v)u.voice=v;
+    var started=false;
+    u.onstart=function(){started=true;};
+    u.onend=function(){sb.textContent='🔊 اسمعه تاني';};
+    u.onerror=function(){sb.textContent='🔊 اسمعه تاني';};
     speechSynthesis.speak(u);
-  }catch(e){if(onend)onend(false);}
+    // iOS أحيانًا speak مش بيبدأ خالص: resume + محاولة تانية، وبعدين رسالة واضحة
+    setTimeout(function(){
+      if(started)return;
+      try{speechSynthesis.resume();speechSynthesis.cancel();speechSynthesis.speak(u);}catch(e){}
+      setTimeout(function(){if(!started){hintFail(sb);}},1800);
+    },1200);
+  }catch(e){hintFail(sb);}
+}
+function hintFail(sb){
+  sb.textContent='🔇 الصوت مش راضي يشتغل';
+  var h=$('soundhint');
+  h.textContent='اتأكد إن زرار الصامت (الجنبي) مفتوح والصوت عالي وجرب تاني. لو مش شغال: حد يقرا الإفيه بصوت عالي وكملوا عادي 😄';
+  h.style.visibility='visible';
 }
 if('speechSynthesis' in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=function(){speechSynthesis.getVoices();};}
 
@@ -101,6 +130,7 @@ $('rounds').addEventListener('click',function(e){
 renderNames();
 
 $('btn-start').addEventListener('click',function(){
+  unlockAudio();
   var names=[];document.querySelectorAll('.pname').forEach(function(inp){names.push(inp.value.trim()||inp.placeholder);});
   S.players=names.map(function(n){return {name:n,score:0};});
   // ترتيب الأسئلة: خلط عشوائي بدون تكرار
@@ -152,7 +182,8 @@ $('btn-sound').addEventListener('click',function(){
   var sb=this;sb.classList.add('used');
   var q=ALL[S.qIdx[S.qi-1]];
   sb.textContent='🔊 بيشتغل...';
-  playQuoteAudio(q.q,function(){sb.textContent='🔊 اسمعه تاني';});
+  unlockAudio();
+  speakQuote(q.q,sb);
 });
 
 // ---------- المؤقت ----------

@@ -45,7 +45,7 @@ function sndWin(){[523,659,784,1047,1319].forEach(function(f,i){tone(f,.35,'sine
 // ---------- قراءة الإفيه صوتيًا (hint) ----------
 // نقطة التبديل: AUDIO_CLIPS[رقم السؤال في البنك] = مسار مقطع صوتي حقيقي.
 // لو المقطع موجود يتشغل مباشرة، غير كده بنقرأ النص آليًا.
-var AUDIO_CLIPS={};
+var AUDIO_CLIPS=window.AUDIO_CLIPS||{};
 var clipEl=null;
 function sanitizeForSpeech(t){
   return String(t)
@@ -65,7 +65,7 @@ function setSoundLabel(t){$('soundlabel').textContent=t;}
 function setSpeaking(on){$('btn-sound').classList.toggle('speaking',!!on);}
 function playQuoteAudio(idx){
   var sb=$('btn-sound');
-  var url=AUDIO_CLIPS[idx];
+  var url=AUDIO_CLIPS[String(idx)]||AUDIO_CLIPS[idx];
   if(url){ // مقطع حقيقي مسجل
     try{
       if(!clipEl){clipEl=new Audio();}

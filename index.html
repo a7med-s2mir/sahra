@@ -62,6 +62,7 @@ body{font-family:'Cairo',Tahoma,Arial,sans-serif;background:#150b2e;color:#fff;t
 /* HUD النقاط */
 .hud{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;width:min(94vw,430px);margin-bottom:9px}
 .ptag{position:relative;display:inline-flex;align-items:center;gap:7px;background:#ffffff10;border:1px solid #ffffff1c;border-radius:999px;padding:6px 12px;font-size:14px;font-weight:800;transition:all .2s}
+.ptag .dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .ptag .ppts{color:#fcd34d;background:#fbbf241f;border-radius:9px;padding:1px 9px;min-width:26px;text-align:center}
 .ptag.me{background:linear-gradient(135deg,#f43f5e,#fb923c);border-color:transparent;box-shadow:0 4px 16px #f43f5e66;transform:scale(1.05)}
 .ptag.bump{animation:bump .5s}
@@ -76,7 +77,8 @@ body{font-family:'Cairo',Tahoma,Arial,sans-serif;background:#150b2e;color:#fff;t
 .timerbar.low i{background:linear-gradient(90deg,#fb923c,#f43f5e);box-shadow:0 0 14px #f43f5eaa;animation:lowpulse .5s ease-in-out infinite alternate}
 @keyframes lowpulse{to{filter:brightness(1.35)}}
 
-.turnbadge{display:inline-block;background:#fbbf2418;border:1px solid #fbbf2450;color:#fde68a;border-radius:999px;padding:5px 15px;font-size:14px;font-weight:800;margin-bottom:9px}
+.turnbadge{display:inline-flex;align-items:center;gap:8px;background:#fbbf2418;border:1px solid #fbbf2450;color:#fde68a;border-radius:999px;padding:6px 16px;font-size:14px;font-weight:800;margin-bottom:9px}
+.turnbadge .dot{width:9px;height:9px;border-radius:50%;box-shadow:0 0 8px currentColor}
 
 .quote{font-size:24px;font-weight:800;line-height:1.85;margin:6px 0 14px;text-shadow:0 2px 14px #0009;min-height:72px;display:flex;align-items:center;justify-content:center}
 
@@ -84,6 +86,8 @@ body{font-family:'Cairo',Tahoma,Arial,sans-serif;background:#150b2e;color:#fff;t
   background:linear-gradient(135deg,#8b5cf6,#d946ef);box-shadow:0 5px 0 #00000038,0 10px 24px #d946ef45;transition:transform .08s}
 .soundbtn:active{transform:scale(.94)}
 .soundbtn.used{background:#ffffff14;box-shadow:none;opacity:.75}
+.soundbtn:not(.used){animation:sndglow 2.2s ease-in-out infinite}
+@keyframes sndglow{50%{box-shadow:0 5px 0 #00000038,0 10px 34px #d946ef88}}
 .soundbtn.speaking svg{animation:spk .5s ease-in-out infinite alternate}
 @keyframes spk{to{transform:scale(1.25)}}
 .hint{font-size:13px;opacity:.8;margin:0 auto 12px;font-weight:600}
@@ -120,7 +124,8 @@ body{font-family:'Cairo',Tahoma,Arial,sans-serif;background:#150b2e;color:#fff;t
 .srow.first .rank{background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#3b2f00;box-shadow:0 3px 12px #fbbf2455}
 .srow.r2 .rank{background:linear-gradient(135deg,#e5e7eb,#9ca3af);color:#1f2937}
 .srow.r3 .rank{background:linear-gradient(135deg,#d97706,#92400e);color:#fff7ed}
-.sname{font-weight:800;font-size:18px;text-align:right}
+.sname{font-weight:800;font-size:18px;text-align:right;display:flex;align-items:center;gap:8px;justify-content:flex-end;flex-direction:row-reverse}
+.sname .dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor}
 .sstats{font-size:12px;font-weight:700;opacity:.75;margin-top:2px;text-align:right;line-height:1.6}
 .spts{font-size:22px;font-weight:900;color:#fcd34d;min-width:70px;text-align:left}
 .spts small{display:block;font-size:11px;font-weight:700;opacity:.7;color:#fff}
@@ -151,6 +156,7 @@ body{font-family:'Cairo',Tahoma,Arial,sans-serif;background:#150b2e;color:#fff;t
       <button data-r="5">٥</button>
       <button data-r="10" class="sel">١٠</button>
       <button data-r="15">١٥</button>
+      <button data-r="25">٢٥</button>
     </div>
     <button class="btn" id="btn-start">يلا نبدأ
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M13 3 4 14h6l-1 7 9-11h-6l1-7Z" fill="#fff"/></svg>

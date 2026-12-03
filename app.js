@@ -155,12 +155,29 @@ $('rounds').addEventListener('click',function(e){
 });
 renderNames();
 
+// بناء مجموعة أسئلة متنوعة: كل فيلم يظهر مرة واحدة قبل ما أي فيلم يتكرر
+function buildDeck(need){
+  var byFilm={};
+  ALL.forEach(function(q,i){(byFilm[q.m]=byFilm[q.m]||[]).push(i);});
+  var films=shuffle(Object.keys(byFilm));
+  films.forEach(function(f){shuffle(byFilm[f]);});
+  var deck=[];
+  while(deck.length<need){
+    var added=false;
+    for(var fi=0;fi<films.length&&deck.length<need;fi++){
+      var pool=byFilm[films[fi]];
+      if(pool.length){deck.push(pool.pop());added=true;}
+    }
+    if(!added)break; // استنفدنا البنك كله
+  }
+  return deck;
+}
 function freshStats(){return {ns:0,ws:0,wr:0};}
 $('btn-start').addEventListener('click',function(){
   unlockAudio();
   var names=[];document.querySelectorAll('.pname').forEach(function(inp){names.push(inp.value.trim()||inp.placeholder);});
   S.players=names.map(function(n){return {name:n,score:0,stats:freshStats()};});
-  S.qIdx=shuffle(ALL.map(function(_,i){return i;}));
+  S.qIdx=buildDeck(S.players.length*S.perPlayer+4);
   S.qi=0;S.turn=0;
   startTurn();
 });
@@ -168,11 +185,15 @@ $('btn-start').addEventListener('click',function(){
 // ---------- جولة لاعب ----------
 function curPlayer(){return S.players[S.turn%S.players.length];}
 
+var PCOLORS=['#fb7185','#38bdf8','#a78bfa','#34d399'];
+function pcolor(i){return PCOLORS[i%PCOLORS.length];}
 function renderHud(deltaIdx,delta){
   var hud=$('scorehud');hud.innerHTML='';
   S.players.forEach(function(p,i){
     var d=document.createElement('span');
     d.className='ptag'+((i===S.turn%S.players.length)?' me':'');
+    var dot=document.createElement('span');dot.className='dot';dot.style.background=pcolor(i);dot.style.color=pcolor(i);
+    d.appendChild(dot);
     var nm=document.createElement('span');nm.textContent=p.name;
     var pts=document.createElement('span');pts.className='ppts';pts.textContent=p.score;
     d.appendChild(nm);d.appendChild(pts);
@@ -198,7 +219,13 @@ function startTurn(){
   var others=shuffle(MOVIES.filter(function(m){return m!==q.m;})).slice(0,3);
   var opts=shuffle([q.m].concat(others));
   renderHud(-1,0);
-  $('turnbadge').textContent='دور '+curPlayer().name;
+  var tb=$('turnbadge');
+  var ci=S.turn%S.players.length;
+  tb.innerHTML='';
+  var td=document.createElement('span');td.className='dot';td.style.background=pcolor(ci);td.style.color=pcolor(ci);
+  tb.appendChild(td);
+  tb.appendChild(document.createTextNode('دور '+curPlayer().name));
+  tb.style.borderColor=pcolor(ci)+'77';
   $('qtext').textContent='«'+q.q+'»';
   var sb=$('btn-sound');sb.classList.remove('used');sb.disabled=false;setSpeaking(false);setSoundLabel('اسمع الإفيه');
   $('soundhint').textContent='لو سمعت الصوت، الإجابة الصح بنقطة واحدة بس';
@@ -312,7 +339,11 @@ function endGame(){
     r.className='srow'+(i===0&&tie.length===1?' first':'')+(i===1?' r2':'')+(i===2?' r3':'');
     var rk=document.createElement('div');rk.className='rank';rk.textContent=i+1;
     var info=document.createElement('div');info.className='sinfo';
-    var nm=document.createElement('div');nm.className='sname';nm.textContent=p.name;
+    var nm=document.createElement('div');nm.className='sname';
+    var pi=S.players.indexOf(p);
+    var nd=document.createElement('span');nd.className='dot';nd.style.background=pcolor(pi);nd.style.color=pcolor(pi);
+    nm.appendChild(nd);
+    nm.appendChild(document.createTextNode(p.name));
     var st=document.createElement('div');st.className='sstats';st.textContent=statLine(p);
     info.appendChild(nm);info.appendChild(st);
     var pts=document.createElement('div');pts.className='spts';
@@ -325,7 +356,7 @@ function endGame(){
 }
 $('btn-again').addEventListener('click',function(){
   S.players.forEach(function(p){p.score=0;p.stats=freshStats();});
-  S.qIdx=shuffle(ALL.map(function(_,i){return i;}));
+  S.qIdx=buildDeck(S.players.length*S.perPlayer+4);
   S.qi=0;S.turn=0;
   startTurn();
 });
